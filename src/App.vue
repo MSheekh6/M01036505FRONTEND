@@ -1,16 +1,31 @@
 <script setup>
-const lessons = [
-  { topic: 'Mathematics', location: 'Hendon', price: 18, spaces: 5 },
-  { topic: 'Science', location: 'Colindale', price: 20, spaces: 5 },
-  { topic: 'English', location: 'Brent Cross', price: 16, spaces: 5 },
-  { topic: 'Coding', location: 'Golders Green', price: 24, spaces: 5 },
-  { topic: 'Art', location: 'Mill Hill', price: 17, spaces: 5 },
-  { topic: 'Music', location: 'Edgware', price: 22, spaces: 5 },
-  { topic: 'Drama', location: 'Finchley', price: 19, spaces: 5 },
-  { topic: 'French', location: 'Burnt Oak', price: 18, spaces: 5 },
-  { topic: 'Chess', location: 'Wembley', price: 15, spaces: 5 },
-  { topic: 'Robotics', location: 'Kingsbury', price: 25, spaces: 5 },
-]
+import { onMounted, ref } from 'vue'
+
+const lessons = ref([])
+const isLoading = ref(true)
+const errorMessage = ref('')
+const lessonsUrl = 'https://m01036505backend.onrender.com/lessons'
+
+onMounted(async () => {
+  try {
+    const response = await fetch(lessonsUrl)
+    if (!response.ok) {
+      throw new Error(`Lessons request failed with status ${response.status}.`)
+    }
+
+    const data = await response.json()
+    if (!Array.isArray(data)) {
+      throw new Error('The lessons endpoint returned an unexpected response.')
+    }
+
+    lessons.value = data
+  } catch (error) {
+    console.error('Failed to load lessons:', error)
+    errorMessage.value = 'Lessons could not be loaded. Please try again later.'
+  } finally {
+    isLoading.value = false
+  }
+})
 </script>
 
 <template>
@@ -25,14 +40,15 @@ const lessons = [
 
     <section aria-labelledby="lessons-title">
       <h2 id="lessons-title">Lessons</h2>
-      <ul>
-        <li v-for="lesson in lessons" :key="lesson.topic">
-          <h3>{{ lesson.topic }}</h3>
-          <p>Location: {{ lesson.location }}</p>
-          <p>Spaces: {{ lesson.spaces }}</p>
-          <p>Price: £{{ lesson.price }}</p>
-        </li>
-      </ul>
+      <p v-if="isLoading">Loading lessons...</p>
+      <p v-else-if="errorMessage" role="alert">{{ errorMessage }}</p>
+      <p v-else-if="lessons.length === 0">No lessons are currently available.</p>
+      <article v-else v-for="lesson in lessons" :key="lesson._id">
+        <h3>{{ lesson.topic }}</h3>
+        <p>Location: {{ lesson.location }}</p>
+        <p>Spaces: {{ lesson.space }}</p>
+        <p>Price: £{{ lesson.price }}</p>
+      </article>
     </section>
   </main>
 </template>
