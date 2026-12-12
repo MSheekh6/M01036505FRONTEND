@@ -148,6 +148,14 @@ vite.config.ts.timestamp-*
 # Astro generated types
 .astro/
 
+# Vue/Vite project files
+.DS_Store
+*.local
+dist-ssr
+.vscode/*
+!.vscode/extensions.json
+.idea
+
 # Turbo Repo (https://turborepo.dev/)
 .turbo
 
