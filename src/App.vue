@@ -64,6 +64,15 @@ function addToCart(lesson) {
   lesson.space -= 1
 }
 
+function removeFromCart(item) {
+  const lesson = lessons.value.find((entry) => entry._id === item.lessonId)
+  if (lesson) {
+    lesson.space += item.quantity
+  }
+
+  cartItems.value = cartItems.value.filter((entry) => entry.lessonId !== item.lessonId)
+}
+
 onMounted(async () => {
   try {
     const response = await fetch(lessonsUrl)
@@ -151,6 +160,7 @@ onMounted(async () => {
           <p>Quantity: {{ item.quantity }}</p>
           <p>Price: £{{ item.price }} each</p>
           <p>Subtotal: £{{ item.price * item.quantity }}</p>
+          <button type="button" @click="removeFromCart(item)">Remove</button>
         </li>
       </ul>
       <p v-if="cartItems.length > 0">Total: £{{ cartTotal }}</p>
