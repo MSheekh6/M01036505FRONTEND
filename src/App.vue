@@ -9,8 +9,11 @@ const customerPhone = ref('')
 const isLoading = ref(true)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
+const cartError = ref('')
+const cartMessage = ref('')
 const checkoutError = ref('')
 const checkoutMessage = ref('')
+const availabilityError = ref('')
 const apiBaseUrl = 'https://m01036505backend.onrender.com'
 const lessonsUrl = `${apiBaseUrl}/lessons`
 const ordersUrl = `${apiBaseUrl}/orders`
@@ -59,9 +62,12 @@ const isCheckoutValid = computed(
 
 function addToCart(lesson) {
   if (lesson.space <= 0) {
+    cartMessage.value = ''
+    cartError.value = `${lesson.topic} is out of spaces and could not be added.`
     return
   }
 
+  cartError.value = ''
   const cartItem = cartItems.value.find((item) => item.lessonId === lesson._id)
   if (cartItem) {
     cartItem.quantity += 1
@@ -75,15 +81,18 @@ function addToCart(lesson) {
   }
 
   lesson.space -= 1
+  cartMessage.value = `${lesson.topic} added to your cart.`
 }
 
 function removeFromCart(item) {
+  cartError.value = ''
   const lesson = lessons.value.find((entry) => entry._id === item.lessonId)
   if (lesson) {
     lesson.space += item.quantity
   }
 
   cartItems.value = cartItems.value.filter((entry) => entry.lessonId !== item.lessonId)
+  cartMessage.value = `${item.topic} removed from your cart.`
 }
 
 async function submitOrder() {
@@ -94,6 +103,9 @@ async function submitOrder() {
   isSubmitting.value = true
   checkoutError.value = ''
   checkoutMessage.value = ''
+  availabilityError.value = ''
+  cartError.value = ''
+  cartMessage.value = ''
 
   try {
     const availabilityUpdates = cartItems.value.map((item) => {
@@ -151,9 +163,10 @@ async function submitOrder() {
       failedUpdates.forEach(({ result, topic }) => {
         console.error(`Failed to update availability for ${topic}:`, result.reason)
       })
-      checkoutMessage.value = `Order ${orderId} was submitted, but availability could not be updated for ${failedUpdates.map(({ topic }) => topic).join(', ')}. Refresh lessons before ordering again.`
+      checkoutMessage.value = `Order ${orderId} was submitted successfully.`
+      availabilityError.value = `Availability could not be updated for ${failedUpdates.map(({ topic }) => topic).join(', ')}. Refresh lessons before ordering again.`
     } else {
-      checkoutMessage.value = `Order submitted successfully. Order ID: ${orderId}`
+      checkoutMessage.value = `Order submitted successfully. Order ID: ${orderId}. Lesson availability updated.`
     }
   } catch (error) {
     console.error('Failed to submit order:', error)
@@ -209,6 +222,8 @@ onMounted(async () => {
           Cart ({{ cartCount }})
         </button>
       </nav>
+      <p v-if="cartError" role="alert">{{ cartError }}</p>
+      <p v-if="cartMessage" role="status">{{ cartMessage }}</p>
     </header>
 
     <section v-if="currentView === 'lessons'" aria-labelledby="lessons-title">
@@ -266,9 +281,12 @@ onMounted(async () => {
           type="text"
           autocomplete="name"
           :aria-invalid="customerName.length > 0 && !isNameValid"
-          aria-describedby="name-help"
+          :aria-describedby="customerName.length > 0 && !isNameValid ? 'name-help name-error' : 'name-help'"
         />
         <p id="name-help">Use letters and spaces only.</p>
+        <p v-if="customerName.length > 0 && !isNameValid" id="name-error" role="alert">
+          Enter a name using letters and spaces only.
+        </p>
 
         <label for="customer-phone">Phone</label>
         <input
@@ -278,13 +296,17 @@ onMounted(async () => {
           inputmode="numeric"
           autocomplete="tel"
           :aria-invalid="customerPhone.length > 0 && !isPhoneValid"
-          aria-describedby="phone-help"
+          :aria-describedby="customerPhone.length > 0 && !isPhoneValid ? 'phone-help phone-error' : 'phone-help'"
         />
         <p id="phone-help">Use digits only.</p>
+        <p v-if="customerPhone.length > 0 && !isPhoneValid" id="phone-error" role="alert">
+          Enter a phone number using digits only.
+        </p>
 
         <button type="submit" :disabled="!isCheckoutValid || isSubmitting">
           {{ isSubmitting ? 'Submitting...' : 'Checkout' }}
         </button>
+        <p v-if="availabilityError" role="alert">{{ availabilityError }}</p>
       </form>
     </section>
   </main>
