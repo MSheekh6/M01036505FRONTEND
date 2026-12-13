@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 
 const lessons = ref([])
 const cartItems = ref([])
+const currentView = ref('lessons')
 const isLoading = ref(true)
 const errorMessage = ref('')
 const lessonsUrl = 'https://m01036505backend.onrender.com/lessons'
@@ -35,6 +36,11 @@ const sortedLessons = computed(() => {
 
 const cartCount = computed(() => cartItems.value.reduce(
   (count, item) => count + item.quantity,
+  0,
+))
+
+const cartTotal = computed(() => cartItems.value.reduce(
+  (total, item) => total + item.price * item.quantity,
   0,
 ))
 
@@ -88,9 +94,25 @@ onMounted(async () => {
         Explore ten classes across the neighbourhood. Compare each lesson's location,
         available spaces and price.
       </p>
+      <nav aria-label="Page views">
+        <button
+          type="button"
+          :aria-pressed="currentView === 'lessons'"
+          @click="currentView = 'lessons'"
+        >
+          Lessons
+        </button>
+        <button
+          type="button"
+          :aria-pressed="currentView === 'cart'"
+          @click="currentView = 'cart'"
+        >
+          Cart ({{ cartCount }})
+        </button>
+      </nav>
     </header>
 
-    <section aria-labelledby="lessons-title">
+    <section v-if="currentView === 'lessons'" aria-labelledby="lessons-title">
       <h2 id="lessons-title">Lessons</h2>
       <label for="sort-field">Sort by</label>
       <select id="sort-field" v-model="sortField">
@@ -120,14 +142,18 @@ onMounted(async () => {
       </article>
     </section>
 
-    <section aria-labelledby="cart-title">
-      <h2 id="cart-title">Cart ({{ cartCount }})</h2>
+    <section v-else aria-labelledby="cart-title">
+      <h2 id="cart-title">Shopping cart</h2>
       <p v-if="cartItems.length === 0">Your cart is empty.</p>
       <ul v-else>
         <li v-for="item in cartItems" :key="item.lessonId">
-          {{ item.topic }}: {{ item.quantity }} × £{{ item.price }}
+          <h3>{{ item.topic }}</h3>
+          <p>Quantity: {{ item.quantity }}</p>
+          <p>Price: £{{ item.price }} each</p>
+          <p>Subtotal: £{{ item.price * item.quantity }}</p>
         </li>
       </ul>
+      <p v-if="cartItems.length > 0">Total: £{{ cartTotal }}</p>
     </section>
   </main>
 </template>
