@@ -25,6 +25,25 @@ const lessonFields = {
   price: 'price',
   spaces: 'space',
 }
+const lessonImages = {
+  mathematics: 'maths.png',
+  maths: 'maths.png',
+  science: 'science.png',
+  english: 'english.png',
+  coding: 'computer science.png',
+  'computer science': 'computer science.png',
+  art: 'art.png',
+  music: 'music.png',
+  drama: 'drama.png',
+  french: 'french.png',
+  chess: 'chess.png',
+  robotics: 'robotics.png',
+}
+
+function getLessonImage(topic) {
+  const image = lessonImages[String(topic).toLowerCase()]
+  return image ? `${apiBaseUrl}/images/${encodeURIComponent(image)}` : ''
+}
 
 const sortedLessons = computed(() => {
   const field = lessonFields[sortField.value]
@@ -202,78 +221,82 @@ onMounted(async () => {
   <main>
     <header>
       <h1>After-school lessons</h1>
-      <p>
-        Explore ten classes across the neighbourhood. Compare each lesson's location,
-        available spaces and price.
-      </p>
-      <nav aria-label="Page views">
-        <button
-          type="button"
-          :aria-pressed="currentView === 'lessons'"
-          @click="currentView = 'lessons'"
-        >
-          Lessons
-        </button>
-        <button
-          type="button"
-          :aria-pressed="currentView === 'cart'"
-          @click="currentView = 'cart'"
-        >
-          Cart ({{ cartCount }})
-        </button>
-      </nav>
-      <p v-if="cartError" role="alert">{{ cartError }}</p>
-      <p v-if="cartMessage" role="status">{{ cartMessage }}</p>
+      <button
+        class="cart-toggle"
+        type="button"
+        :disabled="currentView === 'lessons' && cartCount === 0"
+        @click="currentView = currentView === 'lessons' ? 'cart' : 'lessons'"
+      >
+        {{ currentView === 'lessons' ? `Cart (${cartCount})` : 'Lessons' }}
+      </button>
     </header>
 
-    <section v-if="currentView === 'lessons'" aria-labelledby="lessons-title">
-      <h2 id="lessons-title">Lessons</h2>
-      <label for="sort-field">Sort by</label>
-      <select id="sort-field" v-model="sortField">
-        <option value="subject">Subject</option>
-        <option value="location">Location</option>
-        <option value="price">Price</option>
-        <option value="spaces">Spaces</option>
-      </select>
+    <p v-if="cartError" class="message error" role="alert">{{ cartError }}</p>
+    <p v-if="cartMessage" class="message" role="status">{{ cartMessage }}</p>
 
-      <label for="sort-direction">Order</label>
-      <select id="sort-direction" v-model="sortDirection">
-        <option value="asc">Ascending</option>
-        <option value="desc">Descending</option>
-      </select>
+    <template v-if="currentView === 'lessons'">
+      <div class="sort-controls">
+        <label for="sort-field">Sort by</label>
+        <select id="sort-field" v-model="sortField">
+          <option value="subject">Subject</option>
+          <option value="location">Location</option>
+          <option value="price">Price</option>
+          <option value="spaces">Spaces</option>
+        </select>
+
+        <label for="sort-direction">Order</label>
+        <select id="sort-direction" v-model="sortDirection">
+          <option value="asc">Ascending</option>
+          <option value="desc">Descending</option>
+        </select>
+      </div>
 
       <p v-if="isLoading">Loading lessons...</p>
-      <p v-else-if="errorMessage" role="alert">{{ errorMessage }}</p>
+      <p v-else-if="errorMessage" class="message error" role="alert">{{ errorMessage }}</p>
       <p v-else-if="lessons.length === 0">No lessons are currently available.</p>
-      <article v-else v-for="lesson in sortedLessons" :key="lesson._id">
-        <h3>{{ lesson.topic }}</h3>
-        <p>Location: {{ lesson.location }}</p>
-        <p>Spaces: {{ lesson.space }}</p>
-        <p>Price: £{{ lesson.price }}</p>
-        <button type="button" :disabled="lesson.space <= 0" @click="addToCart(lesson)">
-          Add to cart
-        </button>
-      </article>
-    </section>
+      <div v-else class="lesson-grid">
+        <article v-for="lesson in sortedLessons" :key="lesson._id" class="lesson-card">
+          <img
+            v-if="getLessonImage(lesson.topic)"
+            class="lesson-image"
+            :src="getLessonImage(lesson.topic)"
+            :alt="`${lesson.topic} lesson`"
+            loading="lazy"
+          />
+          <h2>{{ lesson.topic }}</h2>
+          <p>Location: {{ lesson.location }}</p>
+          <p>Price: £{{ lesson.price }}</p>
+          <p>Spaces: {{ lesson.space }}</p>
+          <button type="button" :disabled="lesson.space <= 0" @click="addToCart(lesson)">
+            Add to cart
+          </button>
+        </article>
+      </div>
+    </template>
 
-    <section v-else aria-labelledby="cart-title">
+    <section v-else class="cart-view" aria-labelledby="cart-title">
       <h2 id="cart-title">Shopping cart</h2>
       <p v-if="cartItems.length === 0">Your cart is empty.</p>
-      <ul v-else>
-        <li v-for="item in cartItems" :key="item.lessonId">
-          <h3>{{ item.topic }}</h3>
-          <p>Quantity: {{ item.quantity }}</p>
-          <p>Price: £{{ item.price }} each</p>
-          <p>Subtotal: £{{ item.price * item.quantity }}</p>
-          <button type="button" @click="removeFromCart(item)">Remove</button>
+      <ul v-else class="cart-list">
+        <li v-for="item in cartItems" :key="item.lessonId" class="cart-item">
+          <div>
+            <h3>{{ item.topic }}</h3>
+            <p>Quantity: {{ item.quantity }}</p>
+            <p>£{{ item.price }} each · Subtotal: £{{ item.price * item.quantity }}</p>
+          </div>
+          <button type="button" class="secondary-button" @click="removeFromCart(item)">
+            Remove
+          </button>
         </li>
       </ul>
-      <p v-if="cartItems.length > 0">Total: £{{ cartTotal }}</p>
+      <p v-if="cartItems.length > 0" class="cart-total">Total: £{{ cartTotal }}</p>
 
-      <form aria-labelledby="checkout-title" @submit.prevent="submitOrder">
-        <h3 id="checkout-title">Checkout details</h3>
-        <p v-if="checkoutError" role="alert">{{ checkoutError }}</p>
-        <p v-if="checkoutMessage" role="status">{{ checkoutMessage }}</p>
+      <form class="checkout-form" aria-labelledby="checkout-title" @submit.prevent="submitOrder">
+        <h3 id="checkout-title">Checkout</h3>
+        <p v-if="checkoutError" class="message error" role="alert">{{ checkoutError }}</p>
+        <p v-if="checkoutMessage" class="message" role="status">{{ checkoutMessage }}</p>
+        <p v-if="availabilityError" class="message error" role="alert">{{ availabilityError }}</p>
+
         <label for="customer-name">Name</label>
         <input
           id="customer-name"
@@ -281,10 +304,9 @@ onMounted(async () => {
           type="text"
           autocomplete="name"
           :aria-invalid="customerName.length > 0 && !isNameValid"
-          :aria-describedby="customerName.length > 0 && !isNameValid ? 'name-help name-error' : 'name-help'"
+          :aria-describedby="customerName.length > 0 && !isNameValid ? 'name-error' : undefined"
         />
-        <p id="name-help">Use letters and spaces only.</p>
-        <p v-if="customerName.length > 0 && !isNameValid" id="name-error" role="alert">
+        <p v-if="customerName.length > 0 && !isNameValid" id="name-error" class="field-error" role="alert">
           Enter a name using letters and spaces only.
         </p>
 
@@ -296,18 +318,190 @@ onMounted(async () => {
           inputmode="numeric"
           autocomplete="tel"
           :aria-invalid="customerPhone.length > 0 && !isPhoneValid"
-          :aria-describedby="customerPhone.length > 0 && !isPhoneValid ? 'phone-help phone-error' : 'phone-help'"
+          :aria-describedby="customerPhone.length > 0 && !isPhoneValid ? 'phone-error' : undefined"
         />
-        <p id="phone-help">Use digits only.</p>
-        <p v-if="customerPhone.length > 0 && !isPhoneValid" id="phone-error" role="alert">
+        <p v-if="customerPhone.length > 0 && !isPhoneValid" id="phone-error" class="field-error" role="alert">
           Enter a phone number using digits only.
         </p>
 
         <button type="submit" :disabled="!isCheckoutValid || isSubmitting">
           {{ isSubmitting ? 'Submitting...' : 'Checkout' }}
         </button>
-        <p v-if="availabilityError" role="alert">{{ availabilityError }}</p>
       </form>
     </section>
   </main>
 </template>
+
+<style>
+body {
+  margin: 0;
+  background: #f5f2f8;
+  color: #24212a;
+  font-family: Arial, sans-serif;
+}
+
+button,
+select,
+input {
+  font: inherit;
+}
+
+button {
+  padding: 0.6rem 0.9rem;
+  border: 0;
+  border-radius: 7px;
+  background: #783fe0;
+  color: white;
+  cursor: pointer;
+}
+
+button:disabled {
+  background: #aaa5b1;
+  cursor: not-allowed;
+}
+
+main {
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+h1 {
+  margin: 0;
+  color: #783fe0;
+}
+
+.cart-toggle {
+  min-width: 105px;
+}
+
+.sort-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+select,
+input {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #d6d0df;
+  border-radius: 7px;
+  background: white;
+}
+
+.lesson-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 1rem;
+}
+
+.lesson-card {
+  padding: 1rem;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 2px 8px rgb(35 22 52 / 8%);
+  text-align: center;
+}
+
+.lesson-image {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+}
+
+.lesson-card h2 {
+  margin: 0.5rem 0 1rem;
+  font-size: 1.25rem;
+}
+
+.lesson-card p {
+  margin: 0.4rem 0;
+}
+
+.lesson-card button {
+  margin-top: 0.5rem;
+}
+
+.message,
+.field-error {
+  color: #315d36;
+}
+
+.error,
+.field-error {
+  color: #a32626;
+}
+
+.cart-view,
+.checkout-form {
+  max-width: 680px;
+}
+
+.cart-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cart-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 10px;
+  background: white;
+}
+
+.cart-item h3,
+.cart-item p {
+  margin: 0 0 0.4rem;
+}
+
+.secondary-button {
+  background: #ece7f4;
+  color: #3c3150;
+}
+
+.cart-total {
+  font-weight: 700;
+}
+
+.checkout-form {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1.5rem;
+}
+
+.checkout-form h3,
+.checkout-form p {
+  margin: 0;
+}
+
+.checkout-form button {
+  justify-self: start;
+  margin-top: 0.4rem;
+}
+
+@media (max-width: 520px) {
+  main {
+    padding: 16px;
+  }
+
+  .cart-item {
+    align-items: flex-start;
+  }
+}
+</style>
