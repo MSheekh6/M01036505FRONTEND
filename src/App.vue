@@ -4,9 +4,16 @@ import { computed, onMounted, ref } from 'vue'
 const lessons = ref([])
 const cartItems = ref([])
 const currentView = ref('lessons')
+const customerName = ref('')
+const customerPhone = ref('')
 const isLoading = ref(true)
+const isSubmitting = ref(false)
 const errorMessage = ref('')
-const lessonsUrl = 'https://m01036505backend.onrender.com/lessons'
+const checkoutError = ref('')
+const checkoutMessage = ref('')
+const apiBaseUrl = 'https://m01036505backend.onrender.com'
+const lessonsUrl = `${apiBaseUrl}/lessons`
+const ordersUrl = `${apiBaseUrl}/orders`
 const sortField = ref('subject')
 const sortDirection = ref('asc')
 const lessonFields = {
@@ -44,6 +51,12 @@ const cartTotal = computed(() => cartItems.value.reduce(
   0,
 ))
 
+const isNameValid = computed(() => /^[A-Za-z]+(?: [A-Za-z]+)*$/.test(customerName.value.trim()))
+const isPhoneValid = computed(() => /^\d+$/.test(customerPhone.value))
+const isCheckoutValid = computed(
+  () => isNameValid.value && isPhoneValid.value && cartItems.value.length > 0,
+)
+
 function addToCart(lesson) {
   if (lesson.space <= 0) {
     return
@@ -71,6 +84,46 @@ function removeFromCart(item) {
   }
 
   cartItems.value = cartItems.value.filter((entry) => entry.lessonId !== item.lessonId)
+}
+
+async function submitOrder() {
+  if (!isCheckoutValid.value || isSubmitting.value) {
+    return
+  }
+
+  isSubmitting.value = true
+  checkoutError.value = ''
+  checkoutMessage.value = ''
+
+  try {
+    const response = await fetch(ordersUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: customerName.value.trim(),
+        phone: customerPhone.value,
+        lessonIDs: cartItems.value.map((item) => ({
+          lessonId: item.lessonId,
+          spaces: item.quantity,
+        })),
+      }),
+    })
+    const result = await response.json()
+
+    if (!response.ok) {
+      throw new Error(result.error || `Order request failed with status ${response.status}.`)
+    }
+
+    checkoutMessage.value = `Order submitted successfully. Order ID: ${result.orderId}`
+    cartItems.value = []
+    customerName.value = ''
+    customerPhone.value = ''
+  } catch (error) {
+    console.error('Failed to submit order:', error)
+    checkoutError.value = error.message || 'Order could not be submitted. Please try again.'
+  } finally {
+    isSubmitting.value = false
+  }
 }
 
 onMounted(async () => {
@@ -164,6 +217,38 @@ onMounted(async () => {
         </li>
       </ul>
       <p v-if="cartItems.length > 0">Total: £{{ cartTotal }}</p>
+
+      <form aria-labelledby="checkout-title" @submit.prevent="submitOrder">
+        <h3 id="checkout-title">Checkout details</h3>
+        <p v-if="checkoutError" role="alert">{{ checkoutError }}</p>
+        <p v-if="checkoutMessage" role="status">{{ checkoutMessage }}</p>
+        <label for="customer-name">Name</label>
+        <input
+          id="customer-name"
+          v-model="customerName"
+          type="text"
+          autocomplete="name"
+          :aria-invalid="customerName.length > 0 && !isNameValid"
+          aria-describedby="name-help"
+        />
+        <p id="name-help">Use letters and spaces only.</p>
+
+        <label for="customer-phone">Phone</label>
+        <input
+          id="customer-phone"
+          v-model="customerPhone"
+          type="tel"
+          inputmode="numeric"
+          autocomplete="tel"
+          :aria-invalid="customerPhone.length > 0 && !isPhoneValid"
+          aria-describedby="phone-help"
+        />
+        <p id="phone-help">Use digits only.</p>
+
+        <button type="submit" :disabled="!isCheckoutValid || isSubmitting">
+          {{ isSubmitting ? 'Submitting...' : 'Checkout' }}
+        </button>
+      </form>
     </section>
   </main>
 </template>
