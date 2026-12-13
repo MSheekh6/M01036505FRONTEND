@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 
 const lessons = ref([])
+const cartItems = ref([])
 const isLoading = ref(true)
 const errorMessage = ref('')
 const lessonsUrl = 'https://m01036505backend.onrender.com/lessons'
@@ -31,6 +32,31 @@ const sortedLessons = computed(() => {
     }) * direction
   })
 })
+
+const cartCount = computed(() => cartItems.value.reduce(
+  (count, item) => count + item.quantity,
+  0,
+))
+
+function addToCart(lesson) {
+  if (lesson.space <= 0) {
+    return
+  }
+
+  const cartItem = cartItems.value.find((item) => item.lessonId === lesson._id)
+  if (cartItem) {
+    cartItem.quantity += 1
+  } else {
+    cartItems.value.push({
+      lessonId: lesson._id,
+      topic: lesson.topic,
+      price: lesson.price,
+      quantity: 1,
+    })
+  }
+
+  lesson.space -= 1
+}
 
 onMounted(async () => {
   try {
@@ -88,7 +114,20 @@ onMounted(async () => {
         <p>Location: {{ lesson.location }}</p>
         <p>Spaces: {{ lesson.space }}</p>
         <p>Price: £{{ lesson.price }}</p>
+        <button type="button" :disabled="lesson.space <= 0" @click="addToCart(lesson)">
+          Add to cart
+        </button>
       </article>
+    </section>
+
+    <section aria-labelledby="cart-title">
+      <h2 id="cart-title">Cart ({{ cartCount }})</h2>
+      <p v-if="cartItems.length === 0">Your cart is empty.</p>
+      <ul v-else>
+        <li v-for="item in cartItems" :key="item.lessonId">
+          {{ item.topic }}: {{ item.quantity }} × £{{ item.price }}
+        </li>
+      </ul>
     </section>
   </main>
 </template>
