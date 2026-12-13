@@ -96,6 +96,15 @@ async function submitOrder() {
   checkoutMessage.value = ''
 
   try {
+    const availabilityUpdates = cartItems.value.map((item) => {
+      const lesson = lessons.value.find((entry) => entry._id === item.lessonId)
+      if (!lesson) {
+        throw new Error(`Could not find lesson ${item.topic} to update its availability.`)
+      }
+
+      return { lessonId: item.lessonId, topic: item.topic, space: lesson.space }
+    })
+
     const response = await fetch(ordersUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -114,10 +123,38 @@ async function submitOrder() {
       throw new Error(result.error || `Order request failed with status ${response.status}.`)
     }
 
-    checkoutMessage.value = `Order submitted successfully. Order ID: ${result.orderId}`
+    const orderId = result.orderId
     cartItems.value = []
     customerName.value = ''
     customerPhone.value = ''
+
+    const updateResults = await Promise.allSettled(availabilityUpdates.map(async (update) => {
+      const availabilityResponse = await fetch(`${lessonsUrl}/${update.lessonId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ space: update.space }),
+      })
+
+      if (!availabilityResponse.ok) {
+        const availabilityError = await availabilityResponse.json()
+        throw new Error(
+          availabilityError.error
+          || `Availability update failed with status ${availabilityResponse.status}.`,
+        )
+      }
+    }))
+    const failedUpdates = updateResults
+      .map((result, index) => ({ result, topic: availabilityUpdates[index].topic }))
+      .filter(({ result }) => result.status === 'rejected')
+
+    if (failedUpdates.length > 0) {
+      failedUpdates.forEach(({ result, topic }) => {
+        console.error(`Failed to update availability for ${topic}:`, result.reason)
+      })
+      checkoutMessage.value = `Order ${orderId} was submitted, but availability could not be updated for ${failedUpdates.map(({ topic }) => topic).join(', ')}. Refresh lessons before ordering again.`
+    } else {
+      checkoutMessage.value = `Order submitted successfully. Order ID: ${orderId}`
+    }
   } catch (error) {
     console.error('Failed to submit order:', error)
     checkoutError.value = error.message || 'Order could not be submitted. Please try again.'
