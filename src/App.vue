@@ -464,10 +464,17 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
+:root {
+  --brand-red: #c8102e;
+  --brand-red-dark: #a50d26;
+  --text-color: #171717;
+  --border-color: #d5d5d5;
+}
+
 body {
   margin: 0;
-  background: #f5f2f8;
-  color: #24212a;
+  background: #f7f7f7;
+  color: var(--text-color);
   font-family: Arial, sans-serif;
 }
 
@@ -481,13 +488,17 @@ button {
   padding: 0.6rem 0.9rem;
   border: 0;
   border-radius: 7px;
-  background: #783fe0;
+  background: var(--brand-red);
   color: white;
   cursor: pointer;
 }
 
+button:hover:not(:disabled) {
+  background: var(--brand-red-dark);
+}
+
 button:disabled {
-  background: #aaa5b1;
+  background: #a6a6a6;
   cursor: not-allowed;
 }
 
@@ -507,7 +518,7 @@ header {
 
 h1 {
   margin: 0;
-  color: #783fe0;
+  color: var(--brand-red);
 }
 
 .cart-toggle {
@@ -525,7 +536,7 @@ h1 {
 select,
 input {
   padding: 0.55rem 0.7rem;
-  border: 1px solid #d6d0df;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   background: white;
 }
@@ -539,8 +550,9 @@ input {
 .lesson-card {
   padding: 1rem;
   border-radius: 12px;
+  border: 1px solid #e5e5e5;
   background: white;
-  box-shadow: 0 2px 8px rgb(35 22 52 / 8%);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 8%);
   text-align: center;
 }
 
@@ -602,8 +614,12 @@ input {
 }
 
 .secondary-button {
-  background: #ece7f4;
-  color: #3c3150;
+  background: #ededed;
+  color: var(--text-color);
+}
+
+.secondary-button:hover:not(:disabled) {
+  background: #dcdcdc;
 }
 
 .cart-total {
