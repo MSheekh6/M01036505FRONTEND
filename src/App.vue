@@ -76,6 +76,7 @@ const sortedLessons = computed(() => {
 function updateDisplayedLessons(results) {
   const lessonsById = new Map(lessons.value.map((lesson) => [lesson._id, lesson]))
 
+  // Reuse existing lessons so locally held cart quantities stay reflected in available spaces.
   displayedLessons.value = results.map((result) => {
     let lesson = lessonsById.get(result._id)
 
