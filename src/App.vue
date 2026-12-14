@@ -1,9 +1,11 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const lessons = ref([])
+const displayedLessons = ref([])
 const cartItems = ref([])
 const currentView = ref('lessons')
+const searchTerm = ref('')
 const customerName = ref('')
 const customerPhone = ref('')
 const isLoading = ref(true)
@@ -19,6 +21,8 @@ const lessonsUrl = `${apiBaseUrl}/lessons`
 const ordersUrl = `${apiBaseUrl}/orders`
 const sortField = ref('subject')
 const sortDirection = ref('asc')
+let searchTimeout
+let activeLessonsRequest
 const lessonFields = {
   subject: 'topic',
   location: 'location',
@@ -49,7 +53,7 @@ const sortedLessons = computed(() => {
   const field = lessonFields[sortField.value]
   const direction = sortDirection.value === 'asc' ? 1 : -1
 
-  return [...lessons.value].sort((left, right) => {
+  return [...displayedLessons.value].sort((left, right) => {
     const leftValue = left[field]
     const rightValue = right[field]
 
@@ -62,6 +66,66 @@ const sortedLessons = computed(() => {
     }) * direction
   })
 })
+
+function updateDisplayedLessons(results) {
+  const lessonsById = new Map(lessons.value.map((lesson) => [lesson._id, lesson]))
+
+  displayedLessons.value = results.map((result) => {
+    let lesson = lessonsById.get(result._id)
+
+    if (!lesson) {
+      lesson = result
+      lessons.value.push(lesson)
+      lessonsById.set(lesson._id, lesson)
+      return lesson
+    }
+
+    const cartItem = cartItems.value.find((item) => item.lessonId === lesson._id)
+    const remainingSpaces = Math.max(0, result.space - (cartItem?.quantity || 0))
+    Object.assign(lesson, result)
+    lesson.space = remainingSpaces
+    return lesson
+  })
+}
+
+async function loadLessons(search = '') {
+  activeLessonsRequest?.abort()
+  const controller = new AbortController()
+  activeLessonsRequest = controller
+  isLoading.value = true
+  errorMessage.value = ''
+
+  try {
+    const url = new URL(lessonsUrl)
+    const trimmedSearch = search.trim()
+    if (trimmedSearch) {
+      url.searchParams.set('search', trimmedSearch)
+    }
+
+    const response = await fetch(url, { signal: controller.signal })
+    if (!response.ok) {
+      throw new Error(`Lessons request failed with status ${response.status}.`)
+    }
+
+    const data = await response.json()
+    if (!Array.isArray(data)) {
+      throw new Error('The lessons endpoint returned an unexpected response.')
+    }
+
+    updateDisplayedLessons(data)
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      return
+    }
+
+    console.error('Failed to load lessons:', error)
+    errorMessage.value = 'Lessons could not be loaded. Please try again later.'
+  } finally {
+    if (activeLessonsRequest === controller) {
+      isLoading.value = false
+    }
+  }
+}
 
 const cartCount = computed(() => cartItems.value.reduce(
   (count, item) => count + item.quantity,
@@ -195,25 +259,16 @@ async function submitOrder() {
   }
 }
 
-onMounted(async () => {
-  try {
-    const response = await fetch(lessonsUrl)
-    if (!response.ok) {
-      throw new Error(`Lessons request failed with status ${response.status}.`)
-    }
+watch(searchTerm, (search) => {
+  clearTimeout(searchTimeout)
+  searchTimeout = setTimeout(() => loadLessons(search), 250)
+})
 
-    const data = await response.json()
-    if (!Array.isArray(data)) {
-      throw new Error('The lessons endpoint returned an unexpected response.')
-    }
+onMounted(() => loadLessons())
 
-    lessons.value = data
-  } catch (error) {
-    console.error('Failed to load lessons:', error)
-    errorMessage.value = 'Lessons could not be loaded. Please try again later.'
-  } finally {
-    isLoading.value = false
-  }
+onBeforeUnmount(() => {
+  clearTimeout(searchTimeout)
+  activeLessonsRequest?.abort()
 })
 </script>
 
@@ -236,6 +291,14 @@ onMounted(async () => {
 
     <template v-if="currentView === 'lessons'">
       <div class="sort-controls">
+        <label for="lesson-search">Search</label>
+        <input
+          id="lesson-search"
+          v-model="searchTerm"
+          type="search"
+          placeholder="Search lessons"
+        />
+
         <label for="sort-field">Sort by</label>
         <select id="sort-field" v-model="sortField">
           <option value="subject">Subject</option>
@@ -253,7 +316,9 @@ onMounted(async () => {
 
       <p v-if="isLoading">Loading lessons...</p>
       <p v-else-if="errorMessage" class="message error" role="alert">{{ errorMessage }}</p>
-      <p v-else-if="lessons.length === 0">No lessons are currently available.</p>
+      <p v-else-if="displayedLessons.length === 0">
+        {{ searchTerm.trim() ? 'No lessons match your search.' : 'No lessons are currently available.' }}
+      </p>
       <div v-else class="lesson-grid">
         <article v-for="lesson in sortedLessons" :key="lesson._id" class="lesson-card">
           <img
