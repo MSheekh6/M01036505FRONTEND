@@ -3,14 +3,18 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const lessons = ref([])
 const displayedLessons = ref([])
+const teachers = ref([])
 const cartItems = ref([])
 const currentView = ref('lessons')
 const searchTerm = ref('')
+const selectedTeacherId = ref('')
 const customerName = ref('')
 const customerPhone = ref('')
 const isLoading = ref(true)
+const isLoadingTeachers = ref(true)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
+const teacherError = ref('')
 const cartError = ref('')
 const cartMessage = ref('')
 const checkoutError = ref('')
@@ -18,11 +22,13 @@ const checkoutMessage = ref('')
 const availabilityError = ref('')
 const apiBaseUrl = 'https://m01036505backend.onrender.com'
 const lessonsUrl = `${apiBaseUrl}/lessons`
+const teachersUrl = `${apiBaseUrl}/teachers`
 const ordersUrl = `${apiBaseUrl}/orders`
 const sortField = ref('subject')
 const sortDirection = ref('asc')
 let searchTimeout
 let activeLessonsRequest
+let activeTeachersRequest
 const lessonFields = {
   subject: 'topic',
   location: 'location',
@@ -88,7 +94,7 @@ function updateDisplayedLessons(results) {
   })
 }
 
-async function loadLessons(search = '') {
+async function loadLessons(search = '', teacherId = '') {
   activeLessonsRequest?.abort()
   const controller = new AbortController()
   activeLessonsRequest = controller
@@ -100,6 +106,9 @@ async function loadLessons(search = '') {
     const trimmedSearch = search.trim()
     if (trimmedSearch) {
       url.searchParams.set('search', trimmedSearch)
+    }
+    if (teacherId) {
+      url.searchParams.set('teacherId', teacherId)
     }
 
     const response = await fetch(url, { signal: controller.signal })
@@ -123,6 +132,43 @@ async function loadLessons(search = '') {
   } finally {
     if (activeLessonsRequest === controller) {
       isLoading.value = false
+    }
+  }
+}
+
+async function loadTeachers() {
+  activeTeachersRequest?.abort()
+  const controller = new AbortController()
+  activeTeachersRequest = controller
+  isLoadingTeachers.value = true
+  teacherError.value = ''
+
+  try {
+    const response = await fetch(teachersUrl, { signal: controller.signal })
+    if (!response.ok) {
+      throw new Error(`Teachers request failed with status ${response.status}.`)
+    }
+
+    const data = await response.json()
+    if (!Array.isArray(data) || data.some((teacher) => (
+      typeof teacher._id !== 'string'
+      || typeof teacher.firstName !== 'string'
+      || typeof teacher.lastName !== 'string'
+    ))) {
+      throw new Error('The teachers endpoint returned an unexpected response.')
+    }
+
+    teachers.value = data
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      return
+    }
+
+    console.error('Failed to load teachers:', error)
+    teacherError.value = 'Teachers could not be loaded. Please try again later.'
+  } finally {
+    if (activeTeachersRequest === controller) {
+      isLoadingTeachers.value = false
     }
   }
 }
@@ -259,16 +305,20 @@ async function submitOrder() {
   }
 }
 
-watch(searchTerm, (search) => {
+watch([searchTerm, selectedTeacherId], ([search, teacherId]) => {
   clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => loadLessons(search), 250)
+  searchTimeout = setTimeout(() => loadLessons(search, teacherId), 250)
 })
 
-onMounted(() => loadLessons())
+onMounted(() => {
+  loadLessons(searchTerm.value, selectedTeacherId.value)
+  loadTeachers()
+})
 
 onBeforeUnmount(() => {
   clearTimeout(searchTimeout)
   activeLessonsRequest?.abort()
+  activeTeachersRequest?.abort()
 })
 </script>
 
@@ -290,7 +340,21 @@ onBeforeUnmount(() => {
     <p v-if="cartMessage" class="message" role="status">{{ cartMessage }}</p>
 
     <template v-if="currentView === 'lessons'">
+      <p v-if="teacherError" class="message error" role="alert">{{ teacherError }}</p>
+
       <div class="sort-controls">
+        <label for="teacher-filter">Teacher</label>
+        <select
+          id="teacher-filter"
+          v-model="selectedTeacherId"
+          :disabled="isLoadingTeachers"
+        >
+          <option value="">All teachers</option>
+          <option v-for="teacher in teachers" :key="teacher._id" :value="teacher._id">
+            {{ teacher.firstName }} {{ teacher.lastName }}
+          </option>
+        </select>
+
         <label for="lesson-search">Search</label>
         <input
           id="lesson-search"
@@ -317,7 +381,9 @@ onBeforeUnmount(() => {
       <p v-if="isLoading">Loading lessons...</p>
       <p v-else-if="errorMessage" class="message error" role="alert">{{ errorMessage }}</p>
       <p v-else-if="displayedLessons.length === 0">
-        {{ searchTerm.trim() ? 'No lessons match your search.' : 'No lessons are currently available.' }}
+        {{ searchTerm.trim() || selectedTeacherId
+          ? 'No lessons match your filters.'
+          : 'No lessons are currently available.' }}
       </p>
       <div v-else class="lesson-grid">
         <article v-for="lesson in sortedLessons" :key="lesson._id" class="lesson-card">
